@@ -177,7 +177,13 @@
 
                         <div class="photo-container">
 
-                            {% if p.photo %}
+                            {% if p.a_photo %}
+
+                                <img
+                                    src="{{ url_for('photo_profil', profil_id=p.id) }}"
+                                    alt="Photo de {{ p.nom }}">
+
+                            {% elif p.photo %}
 
                                 <img
                                     src="{{ url_for('static', filename='images/' ~ p.photo) }}"
@@ -223,6 +229,10 @@
     Contacter sur WhatsApp →
     
 </a>
+
+{% if p.metier|lower == 'livreur' %}
+<a class="bouton" href="{{ url_for('demander', livreur_id=p.id) }}">Demander une livraison</a>
+{% endif %}
 
                         </div>
 
