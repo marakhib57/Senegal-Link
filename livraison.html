@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Livraisons | Pro Sénégal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header>
+    <a class="logo" href="{{ url_for('accueil') }}">Pro Sénégal</a>
+  </header>
+  <main>
+    <h1>Demandes de livraison</h1>
+    <section class="grille">
+      {% for c in courses %}
+        <article class="carte-profil">
+          <h3>Course n° {{ c.id }} : {{ c.livreur }}</h3>
+          <p>Client : {{ c.nom_client }} ({{ c.telephone_client }})</p>
+          <p>Départ : {{ c.adresse_depart }}</p>
+          <p>Arrivée : {{ c.adresse_arrivee }}</p>
+          <p>{{ c.date_demande.strftime('%d/%m/%Y %H:%M') }}</p>
+          <form method="POST" action="{{ url_for('changer_statut', course_id=c.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <select name="statut" aria-label="Statut">
+              {% for s in statuts %}
+                <option value="{{ s }}" {{ 'selected' if s == c.statut }}>{{ s }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit">Mettre à jour</button>
+          </form>
+        </article>
+      {% else %}
+        <p>Aucune demande pour le moment.</p>
+      {% endfor %}
+    </section>
+  </main>
+</body>
+</html>
