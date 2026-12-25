@@ -9,12 +9,13 @@ from psycopg.rows import dict_row
 
 from flask import Flask, render_template, request, redirect, url_for, flash, abort, Response
 from flask_wtf import CSRFProtect
-from PIL import Image
+from PIL import Image, ImageOps
+from io import BytesIO
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 
-app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 app.config["UPLOAD_FOLDER"] = os.path.join(
     app.root_path, "static", "images", "profils"
 )
@@ -55,30 +56,41 @@ def curseur_bd(dictionnaire=False):
         connexion.close()
 
 
-def enregistrer_photo(photo):
-
+def preparer_photo(photo):
+    """Retourne (octets, type) de la photo réduite, ou (None, None)."""
     if not photo or not photo.filename:
-        return ""
-
+        return None, None
     extension = os.path.splitext(photo.filename)[1].lower()
-
     if extension not in EXTENSIONS_AUTORISEES:
         raise ValueError("Format accepté : JPG, PNG ou WEBP.")
-
     try:
-        Image.open(photo.stream).verify()
+        image = ImageOps.exif_transpose(Image.open(photo.stream))  # bon sens
+        image.thumbnail((800, 800))
+        tampon = BytesIO()
+        image.convert("RGB").save(tampon, "JPEG", quality=80)
     except Exception:
         raise ValueError("Le fichier n'est pas une image valide.")
+    return tampon.getvalue(), "image/jpeg"
 
-    photo.stream.seek(0)
 
-    nom_fichier = uuid.uuid4().hex + extension
+def ajouter_colonnes_photo():
+    with curseur_bd() as curseur:
+        curseur.execute("ALTER TABLE profils ADD COLUMN IF NOT EXISTS photo_data BYTEA")
+        curseur.execute("ALTER TABLE profils ADD COLUMN IF NOT EXISTS photo_type VARCHAR(30)")
 
-    photo.save(
-        os.path.join(app.config["UPLOAD_FOLDER"], nom_fichier)
-    )
 
-    return "profils/" + nom_fichier
+ajouter_colonnes_photo()
+
+
+@app.route("/photo/<int:profil_id>")
+def photo_profil(profil_id):
+    with curseur_bd() as curseur:
+        curseur.execute("SELECT photo_data, photo_type FROM profils WHERE id = %s",
+                        (profil_id,))
+        ligne = curseur.fetchone()
+    if not ligne or ligne[0] is None:
+        abort(404)
+    return Response(bytes(ligne[0]), mimetype=ligne[1])
 
 
 def lire_formulaire(champs):
@@ -105,13 +117,13 @@ def accueil():
         if metier_filtre == "Tous":
 
             curseur.execute(
-                "SELECT * FROM profils ORDER BY date_inscription DESC"
+                "SELECT id, nom, metier, telephone, ville, description, photo, photo_data IS NOT NULL AS a_photo FROM profils ORDER BY date_inscription DESC"
             )
 
         else:
 
             curseur.execute(
-                "SELECT * FROM profils WHERE metier = %s "
+                "SELECT id, nom, metier, telephone, ville, description, photo, photo_data IS NOT NULL AS a_photo FROM profils WHERE metier = %s "
                 "ORDER BY date_inscription DESC",
                 (metier_filtre,)
             )
@@ -168,7 +180,7 @@ def ajouter():
         return render_template("ajouter.html"), 400
 
     try:
-        chemin_photo = enregistrer_photo(
+        photo_data, photo_type = preparer_photo(
             request.files.get("photo")
         )
 
@@ -182,12 +194,12 @@ def ajouter():
         curseur.execute(
             """
             INSERT INTO profils
-            (nom, metier, telephone, ville, description, photo)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            (nom, metier, telephone, ville, description, photo, photo_data, photo_type)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 *[donnees[c] for c in champs],
-                chemin_photo
+                "", photo_data, photo_type
             )
         )
 
@@ -363,11 +375,65 @@ def changer_statut(course_id):
 def fichier_trop_gros(erreur):
 
     flash(
-        "La photo ne doit pas dépasser 2 Mo.",
+        "La photo ne doit pas dépasser 8 Mo.",
         "erreur"
     )
 
     return redirect(url_for("ajouter"))
+
+
+from flask import render_template_string
+
+PAGE_ADMIN = """
+<!DOCTYPE html>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration</title>
+<h1>Administration des profils</h1>
+<p><a href="{{ url_for('accueil') }}">Retour au site</a></p>
+{% for p in profils %}
+  <p><strong>{{ p.nom }}</strong> ({{ p.metier }})</p>
+  {% if p.a_photo %}
+    <img src="{{ url_for('photo_profil', profil_id=p.id) }}" width="120" alt="">
+  {% endif %}
+  <form method="POST" action="{{ url_for('supprimer', profil_id=p.id) }}"
+        onsubmit="return confirm('Confirmer la suppression ?')">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button name="cible" value="photo">Supprimer la photo</button>
+    <button name="cible" value="profil">Supprimer le profil</button>
+  </form>
+  <hr>
+{% endfor %}
+"""
+
+
+@app.route("/admin")
+def admin():
+    exiger_admin()
+    with curseur_bd(dictionnaire=True) as curseur:
+        curseur.execute(
+            "SELECT id, nom, metier, photo_data IS NOT NULL AS a_photo "
+            "FROM profils ORDER BY id DESC"
+        )
+        profils = curseur.fetchall()
+    return render_template_string(PAGE_ADMIN, profils=profils)
+
+
+@app.route("/admin/supprimer/<int:profil_id>", methods=["POST"])
+def supprimer(profil_id):
+    exiger_admin()
+    cible = request.form.get("cible")
+    if cible not in ("photo", "profil"):
+        abort(400)
+    with curseur_bd() as curseur:
+        if cible == "photo":
+            curseur.execute(
+                "UPDATE profils SET photo = '', photo_data = NULL, photo_type = NULL "
+                "WHERE id = %s", (profil_id,))
+        else:
+            curseur.execute("DELETE FROM livraisons WHERE livreur_id = %s", (profil_id,))
+            curseur.execute("DELETE FROM profils WHERE id = %s", (profil_id,))
+    return redirect(url_for("admin"))
 
 
 if __name__ == "__main__":
