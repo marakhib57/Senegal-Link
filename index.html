@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta name="description"
+          content="Découvrez les meilleurs professionnels au Sénégal.">
+
+    <title>Senegal Link | Annuaire des professionnels</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+    <!-- NAVIGATION -->
+    <header>
+
+        <a class="logo" href="{{ url_for('accueil') }}">
+            PRO<span>SÉNÉGAL.</span>
+        </a>
+
+        <nav>
+            <a href="{{ url_for('accueil') }}">Accueil</a>
+
+            <a href="#professionnels">Professionnels</a>
+
+            <a class="bouton" href="{{ url_for('ajouter') }}">
+                + Rejoindre l'annuaire
+            </a>
+        </nav>
+
+    </header>
+
+
+    <main>
+
+        <!-- MESSAGES -->
+        {% for categorie, message in get_flashed_messages(with_categories=true) %}
+            <p class="message {{ categorie }}">{{ message }}</p>
+        {% endfor %}
+
+
+        <!-- BANNIÈRE PRINCIPALE -->
+        <section class="hero">
+
+            <div class="hero-contenu">
+
+                <span class="surtitre">
+                    L'ANNUAIRE DES TALENTS SÉNÉGALAIS
+                </span>
+
+                <h1>
+                    Trouvez le bon professionnel,
+                    <span>près de chez vous.</span>
+                </h1>
+
+                <p>
+                    Découvrez des professionnels qualifiés,
+                    explorez leurs services et trouvez
+                    facilement la personne qu'il vous faut.
+                </p>
+
+                <a href="#professionnels" class="bouton">
+                    Découvrir les professionnels →
+                </a>
+
+            </div>
+
+            <div class="hero-decoration">
+                <div class="hero-cercle">
+                    <span>SN</span>
+                </div>
+            </div>
+
+        </section>
+<!-- STATISTIQUES -->
+<section class="statistiques">
+
+    <div class="stat-item">
+        <span class="stat-chiffre">{{ profils|length }}+</span>
+        <span class="stat-label">Professionnels affichés</span>
+    </div>
+
+    <div class="stat-item">
+        <span class="stat-chiffre">{{ metiers|length }}</span>
+        <span class="stat-label">Catégories de métiers</span>
+    </div>
+
+    <div class="stat-item">
+        <span class="stat-chiffre">SN</span>
+        <span class="stat-label">Partout au Sénégal</span>
+    </div>
+
+</section>
+
+        <!-- RECHERCHE -->
+        <section class="recherche-section">
+
+            <div>
+                <span class="surtitre">RECHERCHE RAPIDE</span>
+
+                <h2>Que recherchez-vous ?</h2>
+            </div>
+
+            <div class="recherche-box">
+
+                <span class="icone-recherche">⌕</span>
+
+                <input
+                    type="search"
+                    id="recherche"
+                    placeholder="Rechercher un nom, un métier ou une ville..."
+                    aria-label="Rechercher un professionnel">
+
+            </div>
+
+        </section>
+
+
+        <!-- PROFESSIONNELS -->
+        <section id="professionnels" class="professionnels-section">
+
+            <div class="section-heading">
+
+                <div>
+                    <span class="surtitre">NOTRE COMMUNAUTÉ</span>
+
+                    <h2>Nos professionnels</h2>
+
+                    <p>
+                        Explorez les compétences et les services
+                        disponibles près de chez vous.
+                    </p>
+                </div>
+
+                <a href="{{ url_for('ajouter') }}" class="lien-ajouter">
+                    Devenir professionnel →
+                </a>
+
+            </div>
+
+
+            <!-- FILTRES -->
+             <div class="categories-titre">
+    <h3>Explorer par métier</h3>
+    <p>Choisissez une spécialité pour découvrir nos professionnels.</p>
+</div>
+            <nav class="filtres">
+
+                <a href="{{ url_for('accueil') }}"
+                   class="{{ 'actif' if metier_actif == 'Tous' }}">
+                    Tous
+                </a>
+
+                {% for m in metiers %}
+
+                    <a href="{{ url_for('accueil', metier=m) }}"
+                       class="{{ 'actif' if metier_actif == m }}">
+                        {{ m }}
+                    </a>
+
+                {% endfor %}
+
+            </nav>
+
+
+            <!-- CARTES -->
+            <div class="grille">
+
+                {% for p in profils %}
+
+                    <article class="carte-profil">
+
+                        <div class="photo-container">
+
+                            {% if p.photo %}
+
+                                <img
+                                    src="{{ url_for('static', filename='images/' ~ p.photo) }}"
+                                    alt="Photo de {{ p.nom }}">
+
+                            {% else %}
+
+                                <div class="sans-photo">
+                                    {{ p.nom[:1]|upper }}
+                                </div>
+
+                            {% endif %}
+
+                        </div>
+
+
+                        <div class="carte-contenu">
+
+                            <span class="badge-metier">
+                                {{ p.metier }}
+                            </span>
+
+                            <h3>{{ p.nom }}</h3>
+
+                            <p class="ville">
+                                📍 {{ p.ville }}
+                            </p>
+
+                            {% if p.description %}
+
+                                <p class="description">
+                                    {{ p.description }}
+                                </p>
+
+                            {% endif %}
+
+                           <a
+    class="telephone whatsapp"
+    href="https://wa.me/221{{ p.telephone|replace(' ', '') }}"
+    target="_blank"
+    rel="noopener noreferrer">
+
+    Contacter sur WhatsApp →
+    
+</a>
+
+                        </div>
+
+                    </article>
+
+                {% else %}
+
+                    <div class="empty-state">
+
+                        <h3>Aucun professionnel trouvé</h3>
+
+                        <p>
+                            Soyez le premier à rejoindre notre annuaire.
+                        </p>
+
+                        <a href="{{ url_for('ajouter') }}" class="bouton">
+                            Ajouter mon profil
+                        </a>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        </section>
+
+
+        <!-- APPEL À L'ACTION -->
+        <section class="appel-action">
+
+            <span class="surtitre">REJOIGNEZ-NOUS</span>
+
+            <h2>Vous êtes professionnel au Sénégal ?</h2>
+
+            <p>
+                Présentez votre activité et permettez à de nouveaux
+                clients de découvrir vos compétences.
+            </p>
+
+            <a href="{{ url_for('ajouter') }}" class="bouton">
+                Créer mon profil →
+            </a>
+
+        </section>
+
+    </main>
+
+
+    <!-- PIED DE PAGE -->
+    <footer>
+
+        <a class="logo" href="{{ url_for('accueil') }}">
+            PRO<span>SÉNÉGAL.</span>
+        </a>
+
+        <p>
+            Valoriser les talents et les compétences du Sénégal.
+        </p>
+
+        <small>
+            © 2026 Pro Sénégal — Tous droits réservés.
+        </small>
+
+    </footer>
+
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>
